@@ -2,7 +2,7 @@
 
 Kisht is a field collections app for an NBFC in Indore. Each morning, field officers open it on their phone and see which overdue borrowers to visit first and why. They log what happened in three taps, even without network. Branch managers import the daily overdue CSV, see roll rates by branch against a 16% target, and can pin a loan to the top of an officer's list. Officer screens default to Hindi, manager screens to English, with a toggle on every screen.
 
-- App: https://kisht-flame.vercel.app (managers: https://kisht-flame.vercel.app/manager/login)
+- App: https://kisht-collection.vercel.app (managers: https://kisht-collection.vercel.app/manager/login)
 - API health: https://kisht-api.onrender.com/health
 
 Demo logins: `officer@demo.in` and `manager@demo.in`. Password: see [deployment.md](deployment.md). All data is sample data.
