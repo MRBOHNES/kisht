@@ -96,7 +96,7 @@ If the Neon host does not resolve (`Name or service not known`), the local route
 
 - Officer: `officer@demo.in`
 - Manager: `manager@demo.in`
-- Password: `<DEMO_PASSWORD>`
+- Password: `KishtDemo_Indore26`
 
 The other seeded officers (for example `neha@demo.in`, `imran@demo.in`) use the same password.
 

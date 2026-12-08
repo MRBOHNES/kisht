@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { DemoLogins } from "@/components/DemoLogins";
 import { LangToggle } from "@/components/LangToggle";
 import { ApiError, api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
@@ -88,6 +89,10 @@ export default function OfficerLogin() {
         </button>
         <p className="text-sm text-muted">{t("forgot")}</p>
       </form>
+
+      <div className="mt-4">
+        <DemoLogins onPick={(e, p) => { setEmail(e); setPassword(p); }} />
+      </div>
 
       <div className="mt-6 space-y-2 text-xs text-muted">
         <p>{t("firstLoginNote")}</p>

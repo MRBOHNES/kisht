@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { DemoLogins } from "@/components/DemoLogins";
 import { LangToggle } from "@/components/LangToggle";
 import { ApiError, api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
@@ -94,7 +95,7 @@ export default function ManagerLogin() {
             {busy ? t("signingIn") : t("signIn")}
           </button>
           <p className="text-sm text-muted">{t("forgot")}</p>
-          <p className="rounded-xl bg-amber-bg p-3 text-xs text-amber">{t("mgrDemoNote")}</p>
+          <DemoLogins onPick={(e, p) => { setEmail(e); setPassword(p); }} />
         </form>
       </section>
     </main>

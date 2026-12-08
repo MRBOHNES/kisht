@@ -5,7 +5,7 @@ Kisht is a field collections app for an NBFC in Indore. Each morning, field offi
 - App: https://kisht-collection.vercel.app (managers: https://kisht-collection.vercel.app/manager/login)
 - API health: https://kisht-api.onrender.com/health
 
-Demo logins: `officer@demo.in` and `manager@demo.in`. Password: see [deployment.md](deployment.md). All data is sample data.
+Demo logins: `officer@demo.in` and `manager@demo.in`. Password: `KishtDemo_Indore26` (also shown on both login pages, with a button that fills the form). All data is sample data.
 
 ## Core features
 - Priority list: a 0-100 risk score from DPD, broken promises, days since payment, unreachable attempts and promises due today, weighted by amount at risk. Each loan shows its top three reasons with points, in Hindi and English.
