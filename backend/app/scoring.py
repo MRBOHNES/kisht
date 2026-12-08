@@ -18,6 +18,8 @@ SCORING = {
     "amount_factor": {"min": 0.8, "max": 1.2, "low": 50_000, "high": 1_000_000},
     "self_cure": {"paid_within_days": 7, "multiplier": 0.5},
     "top_reasons": 3,
+    # priority (value at risk) at or above these is High / Medium; below Medium is Low
+    "priority_levels": {"high": 60, "medium": 30},
     "roll_limit_days": 30,
 }
 
@@ -55,6 +57,7 @@ class LoanScore:
     priority: float
     self_cure: str | None  # "paid_recently" | "promise_pending" | None
     low_confidence: bool
+    level: str  # "high" | "medium" | "low"
     reasons: list[Reason] = field(default_factory=list)  # top 3, highest points first
 
 
@@ -67,8 +70,14 @@ def score_loan(facts: LoanFacts, today: date) -> LoanScore:
     top = sorted(reasons, key=lambda r: -r.points)[: SCORING["top_reasons"]]
     return LoanScore(
         loan_id=facts.loan_id, risk=risk, amount_factor=round(factor, 3), priority=round(priority, 1),
-        self_cure=cure, low_confidence=facts.last_payment_date is None and not facts.promises, reasons=top,
+        self_cure=cure, low_confidence=facts.last_payment_date is None and not facts.promises,
+        level=priority_level(priority), reasons=top,
     )
+
+
+def priority_level(priority: float) -> str:
+    levels = SCORING["priority_levels"]
+    return "high" if priority >= levels["high"] else "medium" if priority >= levels["medium"] else "low"
 
 
 def priority_list(loans: list[LoanFacts], today: date) -> list[LoanScore]:
@@ -102,7 +111,7 @@ def roll_risk(dpd: int) -> Reason:
     share = next((s for lo, hi, s in cfg["buckets"] if lo <= dpd <= hi), cfg["above"] if dpd > 0 else 0)
     left = SCORING["roll_limit_days"] - dpd
     if left > 0:
-        en, hi = f"{dpd} days overdue: crosses 30 in {left} days", f"{dpd} दिन बकाया: {left} दिन में 30 पार"
+        en, hi = f"{dpd} days overdue: crosses 30 days in {left} days", f"{dpd} दिन बकाया: {left} दिन में 30 पार"
     elif left == 0:
         en, hi = f"{dpd} days overdue: at the 30-day limit", f"{dpd} दिन बकाया: 30 दिन की सीमा पर"
     else:

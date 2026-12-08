@@ -9,6 +9,7 @@ import { addDays, istToday } from "@/lib/dates";
 import { useContactHoursOpen } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { mapsUrl } from "@/lib/maps";
+import { skipReasonFor } from "@/lib/nudge";
 import { deleteItem, putItem, syncOutbox, type OutcomeKind as Kind } from "@/lib/outbox";
 import { businessLabel, formatDate, formatRupees, rejectionReason, type StringKey } from "@/lib/strings";
 
@@ -93,6 +94,7 @@ export function SheetBody({ loan, onDone }: { loan: SheetLoan; onDone: () => voi
         lat: gps.state === "found" ? gps.lat : null,
         lng: gps.state === "found" ? gps.lng : null,
         logged_at_device: new Date().toISOString(),
+        skip_reason: skipReasonFor(loan.loan_id),
         business_name: loan.business_name,
         business_type: loan.business_type,
         state: "pending",

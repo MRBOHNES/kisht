@@ -44,7 +44,7 @@ export default function ManagerLogin() {
   }
 
   return (
-    <main className="grid min-h-screen md:grid-cols-2">
+    <main className="grid min-h-screen grid-cols-1 md:grid-cols-2">
       <section className="flex flex-col justify-between bg-ink p-8 text-white">
         <div>
           <p className="text-2xl font-semibold">Kisht</p>

@@ -80,7 +80,7 @@ function Body({ data, locale, reload }: { data: Dashboard; locale: string; reloa
       </section>
 
       <section className="grid gap-4 md:grid-cols-2">
-        <div className="card p-4">
+        <div className="card min-w-0 p-4">
           <h2 className="font-semibold">{t("rollChartTitle")}</h2>
           {data.roll_rate.all.length === 0 ? (
             <p className="mt-2 text-sm text-muted">{t("noData")}</p>
@@ -89,7 +89,7 @@ function Body({ data, locale, reload }: { data: Dashboard; locale: string; reloa
           )}
           <p className="text-xs text-muted">- - {t("targetLabel", { target: pct(target) })}</p>
         </div>
-        <div className="card p-4">
+        <div className="card min-w-0 p-4">
           <h2 className="font-semibold">{t("rollByBranch")}</h2>
           <ul className="mt-3 flex flex-col gap-3">
             {data.roll_rate.branches.map((b) => {
@@ -172,7 +172,7 @@ function Body({ data, locale, reload }: { data: Dashboard; locale: string; reloa
 
 function Kpi({ label, value, note, bad, spark }: { label: string; value: string; note?: string; bad?: boolean; spark?: (number | null)[] }) {
   return (
-    <div className="card flex items-end justify-between gap-2 p-4">
+    <div className="card flex min-w-0 items-end justify-between gap-2 p-4">
       <div>
         <p className="text-xs text-muted">{label}</p>
         <p className={`mt-1 text-2xl font-semibold ${bad ? "text-red" : ""}`}>{value}</p>
@@ -186,7 +186,7 @@ function Kpi({ label, value, note, bad, spark }: { label: string; value: string;
 function Panel({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
   const { t } = useLang();
   return (
-    <div className="card p-4">
+    <div className="card min-w-0 p-4">
       <h3 className="text-sm font-semibold">{title} ({count})</h3>
       {count === 0 ? <p className="mt-2 text-sm text-muted">{t("emptyAttention")}</p> : <ul className="mt-1 divide-y divide-line">{children}</ul>}
     </div>

@@ -154,6 +154,8 @@ class Outcome(Base):
     logged_at_device: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     synced_at: Mapped[datetime] = now_col()
     out_of_window_flag: Mapped[bool] = mapped_column(Boolean, default=False)
+    # why the officer went ahead although higher-ranked urgent loans were untouched (advisory nudge)
+    skip_reason: Mapped[str | None] = mapped_column(String(20))
 
 
 class ContactAttempt(Base):

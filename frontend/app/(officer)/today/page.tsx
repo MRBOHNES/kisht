@@ -6,12 +6,14 @@ import { useState } from "react";
 import { BottomTabs } from "@/components/BottomTabs";
 import { LangToggle } from "@/components/LangToggle";
 import { LoanCard, type LoanCardData } from "@/components/LoanCard";
+import { NudgeSheet } from "@/components/NudgeSheet";
 import { SheetBody } from "@/components/OutcomeSheet";
 import { PendingBanner } from "@/components/PendingBanner";
 import { EmptyState, ErrorState, Skeleton } from "@/components/States";
 import { StatusChips } from "@/components/StatusChips";
 import { api, clearReadCache, useApi } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
+import { markNudgeShown, nudgeShownToday, setSkipReason } from "@/lib/nudge";
 import { formatRupees, formatTime } from "@/lib/strings";
 
 type TodayData = {
@@ -26,6 +28,14 @@ export default function TodayPage() {
   const { data, error, loading, reload, savedAt } = useApi<TodayData>("/officer/today", true);
   // the sheet opens over the list, so logging works offline without loading another page
   const [logging, setLogging] = useState<LoanCardData | null>(null);
+  const [nudging, setNudging] = useState<LoanCardData | null>(null);
+
+  // advisory: at most once per loan per day; the officer can always continue
+  function startLog(loan: LoanCardData) {
+    if (loan.urgent_waiting.length === 0 || nudgeShownToday(loan.loan_id)) return setLogging(loan);
+    markNudgeShown(loan.loan_id);
+    setNudging(loan);
+  }
 
   async function signOut() {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -74,7 +84,7 @@ export default function TodayPage() {
             <ol className="flex flex-col gap-3">
               {data.loans.map((loan) => (
                 <li key={loan.loan_id}>
-                  <LoanCard loan={loan} onLog={() => setLogging(loan)} />
+                  <LoanCard loan={loan} onLog={() => startLog(loan)} />
                 </li>
               ))}
             </ol>
@@ -82,6 +92,17 @@ export default function TodayPage() {
         </>
       )}
       <BottomTabs />
+      {nudging && (
+        <NudgeSheet
+          waiting={nudging.urgent_waiting}
+          onClose={() => setNudging(null)}
+          onContinue={(reason) => {
+            setSkipReason(nudging.loan_id, reason);
+            setLogging(nudging);
+            setNudging(null);
+          }}
+        />
+      )}
       {logging && (
         <div className="fixed inset-0 z-20 bg-ink/40" role="dialog" aria-modal="true" aria-label={t("logOutcome")}>
           <div className="absolute inset-x-0 bottom-0 max-h-[92vh] overflow-y-auto rounded-t-2xl bg-bg">

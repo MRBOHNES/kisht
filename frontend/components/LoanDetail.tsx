@@ -1,17 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { LangToggle } from "@/components/LangToggle";
+import { LevelChip, LowDataChip, type Level } from "@/components/LevelChips";
 import type { Reason } from "@/components/LoanCard";
+import { NudgeSheet, type WaitingLoan } from "@/components/NudgeSheet";
 import { ErrorState, Skeleton } from "@/components/States";
 import { Track30 } from "@/components/Track30";
 import { ApiError, api, useApi } from "@/lib/api";
 import { useContactHoursOpen } from "@/lib/hooks";
 import { useLang } from "@/lib/i18n";
 import { mapsUrl } from "@/lib/maps";
+import { markNudgeShown, nudgeShownToday, setSkipReason } from "@/lib/nudge";
 import { businessLabel, formatDate, formatDateTime, formatRupees } from "@/lib/strings";
 
 type Detail = {
@@ -26,13 +29,12 @@ type Detail = {
   dpd: number;
   last_payment_date: string | null;
   score: {
-    risk: number;
-    priority: number;
-    amount_factor: number;
-    self_cure: "paid_recently" | "promise_pending" | null;
+    level: Level;
+    rank: number | null;
     low_confidence: boolean;
     reasons: Reason[];
   };
+  urgent_waiting: WaitingLoan[];
   contact_attempts: Attempt[];
 };
 
@@ -73,11 +75,6 @@ function DetailBody({ loan }: { loan: Detail }) {
   const { t, lang } = useLang();
   const { score } = loan;
   const [attempts, setAttempts] = useState(loan.contact_attempts);
-  const why = score.self_cure === "paid_recently" ? t("selfCurePaid") : t("selfCurePromise");
-  const explanation =
-    t("explain", { priority: score.priority, risk: score.risk, factor: score.amount_factor.toFixed(2) }) +
-    (score.self_cure ? t("halved", { why }) : "");
-
   return (
     <div className="mt-2 flex flex-col gap-3">
       <section className="card p-4">
@@ -104,7 +101,6 @@ function DetailBody({ loan }: { loan: Detail }) {
         <div className="mt-3">
           <Track30 dpd={loan.dpd} />
         </div>
-        <p className="mt-3 text-sm text-muted">{explanation}</p>
       </section>
 
       <section className="card p-4">
@@ -112,14 +108,13 @@ function DetailBody({ loan }: { loan: Detail }) {
           <h2 className="font-semibold">{t("keyInfo")}</h2>
           <span className="rounded-full bg-bg px-3 py-1 text-xs text-muted">{t("advisory")}</span>
         </div>
-        <p className="mt-2 text-sm text-muted">
-          {t("riskScore")} <span className="text-lg font-semibold text-ink">{score.risk}</span>/100
-        </p>
-        {score.low_confidence && (
-          <p className="mt-2 rounded-xl bg-amber-bg p-3 text-xs text-amber">
-            <span className="font-medium">{t("lowConfidence")}:</span> {t("lowConfidenceNote")}
-          </p>
-        )}
+        <div className="mt-2 flex flex-wrap gap-1">
+          <LevelChip level={score.level} />
+          {score.rank !== null && (
+            <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">{t("rankInList", { rank: score.rank })}</span>
+          )}
+          {score.low_confidence && <LowDataChip />}
+        </div>
         <ul className="mt-3 flex flex-col gap-3">
           {score.reasons.map((reason) => (
             <li key={reason.key}>
@@ -166,6 +161,16 @@ function DetailBody({ loan }: { loan: Detail }) {
 
 function ActionBar({ loan, onAttempt }: { loan: Detail; onAttempt: (a: Attempt) => void }) {
   const { t } = useLang();
+  const router = useRouter();
+  const [nudgeFor, setNudgeFor] = useState<(() => void) | null>(null);
+  const logHref = `/loan/${encodeURIComponent(loan.loan_id)}/log`;
+
+  // the nudge is advice: shown at most once per loan per day, and the officer can always go on
+  function withNudge(action: () => void) {
+    if (loan.urgent_waiting.length === 0 || nudgeShownToday(loan.loan_id)) return action();
+    markNudgeShown(loan.loan_id);
+    setNudgeFor(() => action);
+  }
   const hoursOpen = useContactHoursOpen();
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState("");
@@ -205,7 +210,7 @@ function ActionBar({ loan, onAttempt }: { loan: Detail; onAttempt: (a: Attempt) 
         <div className="grid grid-cols-[1fr_1fr_1.6fr] gap-2">
           <button
             type="button"
-            onClick={callBorrower}
+            onClick={() => withNudge(callBorrower)}
             disabled={checking}
             className={`min-h-12 rounded-xl border border-line px-2 text-sm font-medium ${
               hoursOpen === false ? "bg-bg text-muted" : "bg-card text-ink"
@@ -222,14 +227,27 @@ function ActionBar({ loan, onAttempt }: { loan: Detail; onAttempt: (a: Attempt) 
           >
             {t("map")}
           </a>
-          <Link
-            href={`/loan/${encodeURIComponent(loan.loan_id)}/log`}
+          <button
+            type="button"
+            onClick={() => withNudge(() => router.push(logHref))}
             className="flex min-h-12 items-center justify-center rounded-xl bg-accent px-2 text-sm font-medium text-white"
           >
             {t("logOutcome")}
-          </Link>
+          </button>
         </div>
       </div>
+      {nudgeFor && (
+        <NudgeSheet
+          waiting={loan.urgent_waiting}
+          onClose={() => setNudgeFor(null)}
+          onContinue={(reason) => {
+            setSkipReason(loan.loan_id, reason);
+            const action = nudgeFor;
+            setNudgeFor(null);
+            action();
+          }}
+        />
+      )}
     </div>
   );
 }

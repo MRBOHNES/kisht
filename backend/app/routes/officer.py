@@ -7,12 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clock import current_time, ist_date, ist_day_start, today_ist
 from app.db import get_session
 from app.deps import require_role
-from app.loan_facts import load_facts
-from app.models import (
-    Borrower, Loan, LoanStatus, Outcome, OutcomeKind, PriorityOverride, Promise, PromiseStatus, Role, User,
-)
+from app.models import Borrower, Loan, LoanStatus, Outcome, OutcomeKind, Promise, PromiseStatus, Role, User
 from app.promises import mark_broken
-from app.scoring import SCORING, priority_list
+from app.scoring import SCORING
+from app.today import RankedLoan, card_reason, ranked_today, waiting_before
 
 router = APIRouter(prefix="/officer", tags=["officer"])
 
@@ -23,21 +21,7 @@ async def today_list(
     officer: User = Depends(require_role(Role.field_officer)),
 ):
     today = today_ist()
-    rows = (await session.execute(
-        select(Loan, Borrower).join(Borrower, Borrower.id == Loan.borrower_id)
-        .where(Loan.officer_id == officer.id, Loan.status == LoanStatus.active)
-    )).all()
-    loans = {loan.id: (loan, borrower) for loan, borrower in rows}
-    facts = await load_facts(session, [loan for loan, _ in rows], today)
-    # a manager's pin puts the loan first; a pin made for a previous officer no longer applies
-    pins = dict((await session.execute(
-        select(PriorityOverride.loan_id, PriorityOverride.reason)
-        .where(PriorityOverride.officer_id == officer.id, PriorityOverride.loan_id.in_(list(loans)))
-        .order_by(PriorityOverride.created_at)
-    )).all())
-    scores = priority_list(list(facts.values()), today)
-    scores = [s for s in scores if s.loan_id in pins] + [s for s in scores if s.loan_id not in pins]
-
+    ranked = await ranked_today(session, officer.id, today)
     promises_today = await session.scalar(
         select(func.count()).select_from(Promise).join(Loan, Loan.id == Promise.loan_id).where(
             Loan.officer_id == officer.id, Loan.status == LoanStatus.active,
@@ -51,32 +35,33 @@ async def today_list(
     return {
         "officer_name": officer.name,
         "date": today.isoformat(),
-        "kpis": {"list_count": len(scores), "promises_today": promises_today, "collected_today": float(collected_today)},
-        "loans": [loan_card(rank, s, *loans[s.loan_id], pins.get(s.loan_id)) for rank, s in enumerate(scores, start=1)],
+        "kpis": {"list_count": len(ranked), "promises_today": promises_today, "collected_today": float(collected_today)},
+        "loans": [loan_card(r, ranked) for r in ranked],
     }
 
 
-def loan_card(rank: int, score, loan: Loan, borrower: Borrower, pin_reason: str | None = None) -> dict:
+def loan_card(r: RankedLoan, ranked: list[RankedLoan]) -> dict:
+    # the numeric score stays server-side for officers; they see a level, a rank and the reasons
     return {
-        "rank": rank,
-        "loan_id": loan.id,
-        "business_name": borrower.business_name,
-        "business_type": borrower.business_type,
-        "outstanding": float(loan.outstanding),
+        "rank": r.rank,
+        "loan_id": r.loan.id,
+        "business_name": r.borrower.business_name,
+        "business_type": r.borrower.business_type,
+        "outstanding": float(r.loan.outstanding),
         # emi and address let the phone open the outcome sheet from this list while offline
-        "emi": float(loan.emi),
-        "address": borrower.address,
-        "pincode": borrower.pincode,
-        "dpd": loan.dpd,
-        "risk": score.risk,
-        "priority": score.priority,
-        "self_cure": score.self_cure,
-        "low_confidence": score.low_confidence,
-        "top_reason": score.reasons[0].__dict__ if score.reasons else None,
-        "pinned": pin_reason is not None,
-        "pin_reason": pin_reason,
+        "emi": float(r.loan.emi),
+        "address": r.borrower.address,
+        "pincode": r.borrower.pincode,
+        "dpd": r.loan.dpd,
+        "level": r.score.level,
+        "self_cure": r.score.self_cure,
+        "low_confidence": r.score.low_confidence,
+        "card_reason": card_reason(r.score),
+        "pinned": r.pin_reason is not None,
+        "pin_reason": r.pin_reason,
+        "touched_today": r.touched_today,
+        "urgent_waiting": waiting_before(ranked, r.loan.id),
     }
-
 
 KEPT_RATE_DAYS = 30
 

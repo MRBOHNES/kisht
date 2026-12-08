@@ -10,6 +10,9 @@ Anything here is not stated in the client brief. It was decided for this build a
 - An open promise whose date has passed counts as broken.
 - Amount factor: log scale from Rs 50,000 (0.8) to Rs 10,00,000 (1.2), clamped outside that range.
 - A payment the officer logs counts as a payment straight away, before the next CSV import.
+- Priority levels from the priority value (value at risk): High at 60 or more, Medium from 30 to below 60, Low below 30 (`SCORING["priority_levels"]`). Officers see the level, their rank and the three reasons; the numbers are only shown to managers.
+- The Today card leads with the second reason when the first is days overdue, because the 30-day bar already shows it.
+- Priority nudge (advice only): when an officer starts a call or an outcome while High loans ranked above it have had no outcome or call attempt today, up to two are shown. It appears at most once per loan per day. If the officer continues, an optional reason (nearby, client called, manager asked, other) is saved with the outcome as `skip_reason`.
 
 ## Data and import
 - CSV columns: `loan_id, business_name, business_type, phone, pincode, outstanding, emi, dpd, last_payment_date` and an optional `address` (blank allowed). Address is not in the brief.

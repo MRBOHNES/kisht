@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
 
 import { strings, type Lang, type StringKey } from "./strings";
 
@@ -25,7 +25,21 @@ function storedLang(area: Area): Lang {
 }
 
 export function LangArea({ area, children }: { area: Area; children: React.ReactNode }) {
-  return <AreaContext.Provider value={area}>{children}</AreaContext.Provider>;
+  return (
+    <AreaContext.Provider value={area}>
+      <DocumentLang />
+      {children}
+    </AreaContext.Provider>
+  );
+}
+
+// Keeps <html lang> in step with the toggle; otherwise browsers offer to machine-translate the English UI.
+function DocumentLang() {
+  const { lang } = useLang();
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+  return null;
 }
 
 export function useLang() {

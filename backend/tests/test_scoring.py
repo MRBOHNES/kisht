@@ -4,7 +4,9 @@ from datetime import date, timedelta
 import pytest
 
 from app.models import LoanStatus, PromiseStatus
-from app.scoring import LoanFacts, PromiseFact, all_reasons, amount_factor, priority_list, score_loan
+from app.scoring import (
+    LoanFacts, PromiseFact, all_reasons, amount_factor, priority_level, priority_list, score_loan,
+)
 
 TODAY = date(2026, 11, 9)
 
@@ -134,7 +136,7 @@ def test_top_three_reasons_highest_points_first_with_both_languages():
     reasons = score_loan(f, TODAY).reasons
     assert [(r.key, r.points) for r in reasons] == [("roll_risk", 35), ("broken_promises", 17), ("last_payment", 10)]
     assert reasons[0].text_hi == "28 दिन बकाया: 2 दिन में 30 पार"
-    assert reasons[0].text_en == "28 days overdue: crosses 30 in 2 days"
+    assert reasons[0].text_en == "28 days overdue: crosses 30 days in 2 days"
 
 
 def test_zero_point_factors_are_not_reasons():
@@ -158,3 +160,13 @@ def test_list_sorted_by_value_at_risk():
 def test_scoring_does_not_depend_on_input_order():
     loans = [facts(loan_id=f"LN-{i}", dpd=i) for i in range(1, 8)]
     assert priority_list(loans, TODAY) == priority_list(list(reversed(loans)), TODAY)
+
+
+@pytest.mark.parametrize("priority,level", [(0, "low"), (29.9, "low"), (30, "medium"), (59.9, "medium"), (60, "high"), (100, "high")])
+def test_priority_level_thresholds(priority, level):
+    assert priority_level(priority) == level
+
+
+def test_score_carries_its_level():
+    s = score_loan(facts(dpd=25, outstanding=1_000_000, last_payment_date=None), TODAY)
+    assert (s.priority, s.level) == (66.0, "high")

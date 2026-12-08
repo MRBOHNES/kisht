@@ -2,6 +2,7 @@
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +28,7 @@ class OutcomeIn(BaseModel):
     lat: float | None = Field(None, ge=-90, le=90)
     lng: float | None = Field(None, ge=-180, le=180)
     logged_at_device: AwareDatetime
+    skip_reason: Literal["nearby", "client_called", "manager_asked", "other"] | None = None
 
 
 class OutcomeRejected(Exception):
@@ -76,6 +78,7 @@ async def record_outcome(session: AsyncSession, officer: User, o: OutcomeIn, now
         promise_date=o.promise_date, lat=o.lat, lng=o.lng, logged_at_device=o.logged_at_device,
         # stored either way; the manager sees flagged logs
         out_of_window_flag=not in_contact_window(o.logged_at_device),
+        skip_reason=o.skip_reason,
     )
     if o.kind == OutcomeKind.promise:
         promise = Promise(loan_id=loan.id, officer_id=officer.id, amount=o.amount, promised_date=o.promise_date,

@@ -159,3 +159,14 @@ async def test_offline_promise_is_judged_by_the_day_it_was_logged(officer, set_n
     set_now(ist(10, day=14))
     body = payload("promise", promise_date="2026-11-12", logged_at_device=ist(10).isoformat())
     assert (await post(officer, body)).status_code == 200
+
+
+async def test_skip_reason_is_stored_with_the_outcome(officer):
+    body = payload(skip_reason="client_called")
+    await post(officer, body)
+    async with SessionLocal() as s:
+        assert (await s.get(Outcome, uuid.UUID(body["id"]))).skip_reason == "client_called"
+
+
+async def test_unknown_skip_reason_is_rejected(officer):
+    assert (await post(officer, payload(skip_reason="lunch"))).status_code == 422

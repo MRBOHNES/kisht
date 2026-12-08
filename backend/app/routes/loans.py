@@ -12,6 +12,7 @@ from app.deps import current_user, require_role
 from app.loan_facts import load_facts
 from app.models import Borrower, ContactAttempt, ContactType, Loan, Role, User
 from app.scoring import score_loan
+from app.today import ranked_today, waiting_before
 
 router = APIRouter(prefix="/loans", tags=["loans"])
 
@@ -29,6 +30,8 @@ async def loan_detail(
     borrower = await session.get(Borrower, loan.borrower_id)
     today = today_ist()
     score = score_loan((await load_facts(session, [loan], today))[loan.id], today)
+    ranked = await ranked_today(session, loan.officer_id, today)
+    rank = next((r.rank for r in ranked if r.loan.id == loan.id), None)
     attempts = (await session.scalars(
         select(ContactAttempt).where(ContactAttempt.loan_id == loan.id).order_by(ContactAttempt.at.desc())
     )).all()
@@ -44,11 +47,8 @@ async def loan_detail(
         "emi": float(loan.emi),
         "dpd": loan.dpd,
         "last_payment_date": loan.last_payment_date.isoformat() if loan.last_payment_date else None,
-        "score": {
-            "risk": score.risk, "priority": score.priority, "amount_factor": score.amount_factor,
-            "self_cure": score.self_cure, "low_confidence": score.low_confidence,
-            "reasons": [r.__dict__ for r in score.reasons],
-        },
+        "score": score_out(score, rank, show_numbers=user.role == Role.branch_manager),
+        "urgent_waiting": waiting_before(ranked, loan.id) if user.role == Role.field_officer else [],
         "contact_attempts": [attempt_out(a) for a in attempts],
     }
 
@@ -85,6 +85,15 @@ async def contact_borrower(
 
 def attempt_out(a: ContactAttempt) -> dict:
     return {"type": a.type.value, "at": a.at.isoformat(), "allowed": a.allowed, "blocked_reason": a.blocked_reason}
+
+
+def score_out(score, rank: int | None, show_numbers: bool) -> dict:
+    out = {"level": score.level, "rank": rank, "self_cure": score.self_cure,
+           "low_confidence": score.low_confidence, "reasons": [r.__dict__ for r in score.reasons]}
+    # numbers are for the manager's review; officers get the level, rank and reasons
+    if show_numbers:
+        out |= {"risk": score.risk, "priority": score.priority, "amount_factor": score.amount_factor}
+    return out
 
 
 def mask_phone(phone: str) -> str:

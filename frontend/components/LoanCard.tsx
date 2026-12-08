@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 
+import { LevelChip, LowDataChip, type Level } from "@/components/LevelChips";
+import type { WaitingLoan } from "@/components/NudgeSheet";
 import { Track30 } from "@/components/Track30";
 import { useLang } from "@/lib/i18n";
 import { businessLabel, formatRupees } from "@/lib/strings";
@@ -18,15 +20,17 @@ export type LoanCardData = {
   address: string;
   pincode: string;
   dpd: number;
+  level: Level;
   low_confidence: boolean;
-  top_reason: Reason | null;
+  card_reason: Reason | null;
   pinned: boolean;
   pin_reason: string | null;
+  urgent_waiting: WaitingLoan[];
 };
 
 export function LoanCard({ loan, onLog }: { loan: LoanCardData; onLog: () => void }) {
   const { t, lang } = useLang();
-  const reason = loan.top_reason ? (lang === "hi" ? loan.top_reason.text_hi : loan.top_reason.text_en) : "";
+  const reason = loan.card_reason ? (lang === "hi" ? loan.card_reason.text_hi : loan.card_reason.text_en) : "";
   const href = `/loan/${encodeURIComponent(loan.loan_id)}`;
   return (
     <div className="card">
@@ -38,21 +42,23 @@ export function LoanCard({ loan, onLog }: { loan: LoanCardData; onLog: () => voi
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <p className="font-medium leading-snug">{businessLabel(loan.business_name, loan.business_type, lang)}</p>
-              <p className="shrink-0 font-semibold">{formatRupees(loan.outstanding)}</p>
+              <div className="shrink-0 text-right">
+                <p className="font-semibold">{formatRupees(loan.outstanding)}</p>
+                <p className="text-xs text-muted">{t("emiLine", { amount: formatRupees(loan.emi) })}</p>
+              </div>
             </div>
             <p className="mt-0.5 text-sm text-muted">
               {loan.loan_id} · {reason}
             </p>
+            <div className="mt-2 flex flex-wrap gap-1">
+              <LevelChip level={loan.level} />
+              {loan.low_confidence && <LowDataChip />}
+            </div>
             {loan.pinned && (
               <p className="mt-2 rounded-lg bg-accent/10 px-2 py-1 text-xs text-accent">
                 <span className="font-medium">{t("pinnedByManager")}</span>
                 {loan.pin_reason && ` · ${loan.pin_reason}`}
               </p>
-            )}
-            {loan.low_confidence && (
-              <span className="mt-2 inline-block rounded-full bg-amber-bg px-2 py-0.5 text-xs font-medium text-amber">
-                {t("lowConfidence")}
-              </span>
             )}
           </div>
         </div>

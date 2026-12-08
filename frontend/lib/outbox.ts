@@ -15,6 +15,7 @@ export type OutboxItem = {
   lat: number | null;
   lng: number | null;
   logged_at_device: string;
+  skip_reason?: string | null;
   business_name: string;
   business_type: string;
   state: "pending" | "sent" | "rejected";
@@ -73,8 +74,8 @@ export async function deleteItem(id: string): Promise<void> {
 }
 
 function payload(item: OutboxItem) {
-  const { id, loan_id, kind, amount, promise_date, lat, lng, logged_at_device } = item;
-  return { id, loan_id, kind, amount, promise_date, lat, lng, logged_at_device };
+  const { id, loan_id, kind, amount, promise_date, lat, lng, logged_at_device, skip_reason } = item;
+  return { id, loan_id, kind, amount, promise_date, lat, lng, logged_at_device, skip_reason: skip_reason ?? null };
 }
 
 async function sendPending(): Promise<Map<string, SyncResult>> {

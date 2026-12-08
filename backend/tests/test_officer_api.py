@@ -26,8 +26,7 @@ async def test_today_lists_only_own_active_loans_by_priority(client, world):
     await add_loan("LN-5", world["asha"], dpd=29, status=LoanStatus.cured)
     body = (await (await login(client, "asha@t.in")).get("/officer/today")).json()
     assert [(c["rank"], c["loan_id"]) for c in body["loans"]] == [(1, "LN-2"), (2, "LN-1")]
-    assert body["loans"][0]["top_reason"]["key"] == "roll_risk"
-    assert body["loans"][0]["top_reason"]["text_hi"]
+    assert body["loans"][0]["card_reason"]["text_hi"]
     assert body["kpis"]["list_count"] == 2
     # enough to log an outcome offline from the cached list
     assert {"emi", "address", "pincode"} <= body["loans"][0].keys()
@@ -57,11 +56,53 @@ async def test_kpis_count_promises_due_today_and_cash_collected_today(client, wo
 async def test_not_reachable_logs_raise_the_score(client, world):
     await add_loan("LN-1", world["asha"], dpd=12, paid_days_ago=3)
     await login(client, "asha@t.in")
-    before = (await client.get("/officer/today")).json()["loans"][0]["risk"]
     await add(*[Outcome(id=uuid.uuid4(), loan_id="LN-1", officer_id=world["asha"],
                         kind=OutcomeKind.not_reachable, logged_at_device=at_today(9 + i)) for i in range(3)])
-    after = (await client.get("/officer/today")).json()["loans"][0]["risk"]
-    assert after == before + 10
+    reasons = (await client.get("/loans/LN-1")).json()["score"]["reasons"]
+    assert {"key": "not_reachable", "points": 10} in [{k: r[k] for k in ("key", "points")} for r in reasons]
+
+
+async def test_officers_get_level_and_rank_but_no_numbers(client, world):
+    await add_loan("LN-1", world["asha"], dpd=28, outstanding=900_000, paid_days_ago=None)
+    await login(client, "asha@t.in")
+    card = (await client.get("/officer/today")).json()["loans"][0]
+    score = (await client.get("/loans/LN-1")).json()["score"]
+    assert card["level"] == score["level"] == "high" and score["rank"] == 1
+    for hidden in ("risk", "priority", "amount_factor"):
+        assert hidden not in card and hidden not in score
+
+
+async def test_managers_see_the_numbers(client, world):
+    await add_loan("LN-1", world["asha"], dpd=28)
+    await login(client, "manager@t.in")
+    score = (await client.get("/loans/LN-1")).json()["score"]
+    assert {"risk", "priority", "amount_factor"} <= score.keys()
+
+
+async def test_card_reason_skips_days_overdue_shown_on_the_bar(client, world):
+    await add_loan("LN-1", world["asha"], dpd=28, paid_days_ago=40)
+    card = (await (await login(client, "asha@t.in")).get("/officer/today")).json()["loans"][0]
+    assert card["card_reason"]["key"] == "last_payment"
+
+
+async def test_card_shows_days_overdue_when_it_is_the_only_reason(client, world):
+    await add_loan("LN-1", world["asha"], dpd=5, paid_days_ago=3)
+    card = (await (await login(client, "asha@t.in")).get("/officer/today")).json()["loans"][0]
+    assert card["card_reason"]["key"] == "roll_risk"
+
+
+async def test_untouched_higher_ranked_high_loans_are_listed_as_waiting(client, world):
+    await add_loan("LN-1", world["asha"], dpd=28, outstanding=900_000, paid_days_ago=None)
+    await add_loan("LN-2", world["asha"], dpd=27, outstanding=800_000, paid_days_ago=None)
+    await add_loan("LN-3", world["asha"], dpd=3, outstanding=50_000, paid_days_ago=2)
+    await login(client, "asha@t.in")
+    cards = {c["loan_id"]: c for c in (await client.get("/officer/today")).json()["loans"]}
+    assert [w["loan_id"] for w in cards["LN-3"]["urgent_waiting"]] == ["LN-1", "LN-2"]
+    assert cards["LN-1"]["urgent_waiting"] == []
+    # a call attempt today counts as touching the loan
+    await add(ContactAttempt(loan_id="LN-1", officer_id=world["asha"], type=ContactType.call, at=at_today(9), allowed=True))
+    detail = (await client.get("/loans/LN-3")).json()
+    assert [w["loan_id"] for w in detail["urgent_waiting"]] == ["LN-2"]
 
 
 async def test_logged_payment_counts_as_recent_payment(client, world):
