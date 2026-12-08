@@ -52,7 +52,7 @@ export default function OfficerLogin() {
       </div>
       <div className="mt-10 mb-8">
         <p className="text-2xl font-semibold text-accent">Kisht</p>
-        <h1 className="mt-2 text-3xl font-bold leading-tight text-red">{t("loginTitle")}</h1>
+        <h1 className="mt-1 text-xl font-semibold">{t("loginTitle")}</h1>
         <p className="text-sm text-muted">{t("loginSubtitle")}</p>
       </div>
 
