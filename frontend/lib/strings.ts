@@ -1,7 +1,7 @@
 // Every user-facing string, Hindi and English. Score reasons come from the API in both languages.
 const en = {
   switchLang: "हिंदी",
-  loginTitle: "How You Doin', Beautiful 😉",
+  loginTitle: "How You Doin' 😉",
   loginSubtitle: "Field collections",
   email: "Email",
   password: "Password",
@@ -198,7 +198,7 @@ type Key = keyof typeof en;
 
 const hi: Record<Key, string> = {
   switchLang: "English",
-  loginTitle: "How You Doin', Beautiful 😉",
+  loginTitle: "How You Doin' 😉",
   loginSubtitle: "फ़ील्ड वसूली",
   email: "ईमेल",
   password: "पासवर्ड",
